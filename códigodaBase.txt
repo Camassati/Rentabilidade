@@ -1,0 +1,101 @@
+import pandas as pd
+import numpy as np
+
+# Valores base fornecidos
+safra_vals = [
+    201901, 201902, 201903, 201904, 201905, 201906,
+    201907, 201908, 201909, 201910, 201911, 201912,
+    202501, 202502, 202503, 202504, 202505
+]
+segmento = ["Itau Agencias", "Itau Uniclass", "Personnalite"]
+comp = [0, 1]
+Tipo_cliente = ["Abertura", "legado"]
+flag_ativo = [0, 1]
+MOB_vals = [1, 2, 3, 9, 12, 20, 32, 40, 52, 60, 72]
+PORTIFOLIO_vals = [0,1,2,3,4,5,6]
+POLARIS_vals = ["A_B", "C_D", "E1_E3", "E+"]
+SEIS_BANCOS_vals = [
+    "a. agro", "b. alta_renda", "c. func_pub",
+    "d. media_renda", "e. massificado",
+    "f. renuncia", "z. else"
+]
+measures = ["VC","QTD","PB","MFB","MFA","MFCEA","TAR","CC","CUSTO","CEA"]
+
+# Funções auxiliares
+def get_ano_label(safra):
+    ano = str(safra)[:4]
+    return f"{ano}_TOTAL"
+
+def get_semestre_label(safra):
+    ano = str(safra)[:4]
+    mes = int(str(safra)[4:])
+    semestre = "01_SEM" if 1 <= mes <= 6 else "02_SEM"
+    return f"{ano}_{semestre}"
+
+def get_trimestre_label(safra):
+    ano = str(safra)[:4]
+    mes = int(str(safra)[4:])
+    if 1 <= mes <= 3:
+        tri = "01_TRI"
+    elif 4 <= mes <= 6:
+        tri = "02_TRI"
+    elif 7 <= mes <= 9:
+        tri = "03_TRI"
+    else:
+        tri = "04_TRI"
+    return f"{ano}_{tri}"
+
+# Caminho de saída
+output_path = "base_safra_segmento.xlsx"
+
+# Gerar e salvar em blocos
+chunk_size = 200000  # número de linhas por aba
+writer = pd.ExcelWriter(output_path, engine="xlsxwriter")
+
+rows_buffer = []
+count = 0
+sheet_num = 1
+
+for s in safra_vals:
+    for seg in segmento:
+        for c in comp:
+            for t in Tipo_cliente:
+                for f in flag_ativo:
+                    for m in MOB_vals:
+                        for p in PORTIFOLIO_vals:
+                            for pol in POLARIS_vals:
+                                for seis in SEIS_BANCOS_vals:
+                                    row = {
+                                        "safra": s,
+                                        "ano_label": get_ano_label(s),
+                                        "semestre_label": get_semestre_label(s),
+                                        "trimestre_label": get_trimestre_label(s),
+                                        "segmento": seg,
+                                        "comp": c,
+                                        "tipo_cliente": t,
+                                        "flag_ativo": f,
+                                        "mob": m,
+                                        "portfolio": p,
+                                        "polaris": pol,
+                                        "seis_bancos": seis,
+                                    }
+                                    # gerar valores aleatórios entre 200 e 500
+                                    for measure in measures:
+                                        row[measure] = np.random.randint(200, 501)
+                                    rows_buffer.append(row)
+                                    count += 1
+
+                                    # quando chegar no tamanho do chunk, salva em aba
+                                    if count % chunk_size == 0:
+                                        df_chunk = pd.DataFrame(rows_buffer)
+                                        df_chunk.to_excel(writer, sheet_name=f"chunk_{sheet_num}", index=False)
+                                        rows_buffer = []
+                                        sheet_num += 1
+
+# salvar o restante
+if rows_buffer:
+    df_chunk = pd.DataFrame(rows_buffer)
+    df_chunk.to_excel(writer, sheet_name=f"chunk_{sheet_num}", index=False)
+
+writer.close()
+print(f"Arquivo gerado: {output_path}")
